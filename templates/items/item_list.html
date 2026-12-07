@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Browse items – Rental Platform{% endblock %}
+{% block content %}
+<div class="list-header">
+    <h1>Browse items to rent</h1>
+    <form method="get" action="{{ url_for('search.index') }}" class="filter-form">
+        <input type="text" name="category" placeholder="Category" value="{{ selected_category }}">
+        <input type="text" name="location" placeholder="Location" value="{{ selected_location }}">
+        <input type="hidden" name="view" value="{{ view }}">
+        <button type="submit">Filter</button>
+    </form>
+    <div class="view-toggle">
+        <a href="{{ url_for('search.index', category=selected_category, location=selected_location, view='grid') }}" class="{{ 'active' if view == 'grid' else '' }}">Grid</a>
+        <a href="{{ url_for('search.index', category=selected_category, location=selected_location, view='list') }}" class="{{ 'active' if view == 'list' else '' }}">List</a>
+    </div>
+</div>
+
+{% if items %}
+<div class="view-{{ view }}">
+<ul class="item-list">
+    {% for item in items %}
+    <li class="item-card">
+        <a href="{{ url_for('items.detail', item_id=item.id) }}">
+            {% if item.photos %}
+                <img src="{{ url_for('static', filename='uploads/item_images/' + item.photos[0].filename) }}" alt="{{ item.name }}">
+            {% else %}
+                <div class="no-image">No image</div>
+            {% endif %}
+            <div class="item-card-info">
+                <h3>{{ item.name }}</h3>
+                <p class="item-card-meta">{{ item.category }}{% if item.location %} · {{ item.location }}{% endif %}</p>
+                <p class="item-card-price">₹{{ "%.2f"|format(item.price_per_day) }}/day</p>
+                <p class="item-card-availability">{{ item.availability_start.strftime('%d %b') }} – {{ item.availability_end.strftime('%d %b %Y') }}</p>
+            </div>
+        </a>
+    </li>
+    {% endfor %}
+</ul>
+</div>
+{% else %}
+<p class="no-items">No items found. Try different filters or <a href="{{ url_for('items.add_item') }}">list an item</a>.</p>
+{% endif %}
+{% endblock %}

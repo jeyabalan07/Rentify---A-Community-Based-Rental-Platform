@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}{{ item.name }} – Rental Platform{% endblock %}
+{% block content %}
+<article class="item-detail">
+    <div class="item-detail-main">
+        <div class="item-gallery">
+            {% if item.photos %}
+                {% for photo in item.photos %}
+                    <img src="{{ url_for('static', filename='uploads/item_images/' + photo.filename) }}" alt="{{ item.name }}">
+                {% endfor %}
+            {% else %}
+                <div class="no-image">No image</div>
+            {% endif %}
+        </div>
+        <div class="item-info">
+            <h1>{{ item.name }}</h1>
+            <p class="item-meta"><span class="category">{{ item.category }}</span> {% if item.location %}<span class="location">{{ item.location }}</span>{% endif %}</p>
+            <p class="item-price">₹{{ "%.2f"|format(item.price_per_day) }} <span class="per-day">/ day</span></p>
+            <p class="item-availability">Available: {{ item.availability_start.strftime('%d %b %Y') }} – {{ item.availability_end.strftime('%d %b %Y') }}</p>
+            {% if item.description %}
+                <div class="item-description">{{ item.description }}</div>
+            {% endif %}
+            <p class="item-owner">Listed by <strong>{{ item.owner.username }}</strong></p>
+            {% if current_user.is_authenticated and item.owner_id == current_user.id %}
+                <a href="{{ url_for('items.edit_item', item_id=item.id) }}" class="btn-edit">Edit item</a>
+            {% elif current_user.is_authenticated %}
+                <div class="book-section">
+                    {% if has_booked %}
+                        <p class="booking-success">Booking successful</p>
+                    {% else %}
+                        <form method="post" action="{{ url_for('items.book_item', item_id=item.id) }}">
+                            <button type="submit" class="btn-book">Book item</button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if item.owner_id == current_user.id %}
+    <section class="item-chat owner-chat" id="chat-section">
+        <h2>Messages about this item</h2>
+        <p class="chat-hint">Replies from people interested in renting. Select a conversation to view and reply.</p>
+        <div class="conversations-sidebar">
+            <ul class="conversation-list" id="conversation-list"></ul>
+        </div>
+        <div class="chat-panel" id="owner-chat-panel">
+            <div class="chat-messages" id="chat-messages"></div>
+            <form class="chat-form" id="chat-form" style="display: none;">
+                <input type="hidden" id="conversation-id" name="conversation_id">
+                <input type="text" id="chat-input" placeholder="Type your reply..." autocomplete="off">
+                <button type="submit">Send</button>
+            </form>
+            <p class="no-conversation-hint" id="no-conversation-hint">Select a conversation to view messages.</p>
+        </div>
+    </section>
+    {% else %}
+    <section class="item-chat" id="chat-section">
+        <h2>Contact owner</h2>
+        <p class="chat-hint">Ask about this item before booking. Messages are for this item only.</p>
+        <div class="chat-messages" id="chat-messages"></div>
+        <form class="chat-form" id="chat-form">
+            <input type="text" id="chat-input" placeholder="Type your message..." autocomplete="off">
+            <button type="submit">Send</button>
+        </form>
+    </section>
+    {% endif %}
+</article>
+
+<script>
+(function() {
+    const itemId = {{ item.id }};
+    const isOwner = {{ 'true' if item.owner_id == current_user.id else 'false' }};
+
+    const messagesEl = document.getElementById('chat-messages');
+    const form = document.getElementById('chat-form');
+    const input = document.getElementById('chat-input');
+
+    function renderMessage(m) {
+        const div = document.createElement('div');
+        div.className = 'chat-msg ' + (m.is_mine ? 'mine' : 'theirs');
+        const time = m.created_at ? new Date(m.created_at).toLocaleString() : '';
+        div.innerHTML = '<span class="msg-body">' + escapeHtml(m.body) + '</span><span class="msg-time">' + escapeHtml(time) + '</span>';
+        return div;
+    }
+    function escapeHtml(s) {
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML;
+    }
+
+    function loadMessages(conversationId) {
+        const url = conversationId
+            ? '/chat/item/' + itemId + '/messages?conversation_id=' + conversationId
+            : '/chat/item/' + itemId + '/messages';
+        fetch(url)
+            .then(r => r.json())
+            .then(data => {
+                messagesEl.innerHTML = '';
+                (data.messages || []).forEach(m => messagesEl.appendChild(renderMessage(m)));
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+            });
+    }
+
+    if (isOwner) {
+        const listEl = document.getElementById('conversation-list');
+        const panel = document.getElementById('owner-chat-panel');
+        const noHint = document.getElementById('no-conversation-hint');
+        const convIdInput = document.getElementById('conversation-id');
+
+        function selectConversation(convId) {
+            convIdInput.value = convId;
+            form.style.display = 'flex';
+            noHint.style.display = 'none';
+            loadMessages(convId);
+            listEl.querySelectorAll('li').forEach(li => {
+                li.classList.toggle('active', parseInt(li.dataset.convId) === convId);
+            });
+        }
+
+        fetch('/chat/item/' + itemId + '/conversations')
+            .then(r => r.json())
+            .then(data => {
+                const convs = data.conversations || [];
+                listEl.innerHTML = '';
+                convs.forEach(c => {
+                    const li = document.createElement('li');
+                    li.dataset.convId = c.id;
+                    li.innerHTML = '<strong>' + escapeHtml(c.renter_username) + '</strong><br><span class="last-preview">' + escapeHtml(c.last_message || 'No messages yet') + '</span>';
+                    li.addEventListener('click', () => selectConversation(c.id));
+                    listEl.appendChild(li);
+                });
+                if (convs.length > 0 && !convIdInput.value) selectConversation(convs[0].id);
+            });
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const body = (input.value || '').trim();
+            const convId = convIdInput.value;
+            if (!body || !convId) return;
+            const formData = new FormData();
+            formData.append('body', body);
+            formData.append('conversation_id', convId);
+            fetch('/chat/item/' + itemId + '/send', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.error) { alert(data.error); return; }
+                    messagesEl.appendChild(renderMessage({ body: data.body, created_at: data.created_at, is_mine: true }));
+                    messagesEl.scrollTop = messagesEl.scrollHeight;
+                    input.value = '';
+                })
+                .catch(() => alert('Failed to send'));
+        });
+    } else {
+        loadMessages();
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const body = (input.value || '').trim();
+            if (!body) return;
+            const formData = new FormData();
+            formData.append('body', body);
+            fetch('/chat/item/' + itemId + '/send', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.error) { alert(data.error); return; }
+                    messagesEl.appendChild(renderMessage({ body: data.body, created_at: data.created_at, is_mine: true }));
+                    messagesEl.scrollTop = messagesEl.scrollHeight;
+                    input.value = '';
+                })
+                .catch(() => alert('Failed to send'));
+        });
+    }
+})();
+</script>
+{% endblock %}

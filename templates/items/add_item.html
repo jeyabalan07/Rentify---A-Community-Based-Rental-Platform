@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit item' if item else 'List an item' }} – Rental Platform{% endblock %}
+{% block content %}
+<div class="form-card">
+    <h1>{{ 'Edit item' if item else 'List an item' }}</h1>
+    <form method="post" action="{{ url_for('items.edit_item', item_id=item.id) if item else url_for('items.add_item') }}" enctype="multipart/form-data" class="item-form">
+        <label for="name">Item name *</label>
+        <input type="text" id="name" name="name" required value="{{ item.name if item else '' }}">
+
+        <label for="category">Category *</label>
+        <input type="text" id="category" name="category" required placeholder="e.g. Tools, Electronics" value="{{ item.category if item else '' }}">
+
+        <label for="description">Description</label>
+        <textarea id="description" name="description" rows="4">{{ item.description if item else '' }}</textarea>
+
+        <label for="price_per_day">Price per day (₹) *</label>
+        <input type="number" id="price_per_day" name="price_per_day" step="0.01" min="0" required value="{{ item.price_per_day if item else '' }}">
+
+        <label for="location">Location</label>
+        <input type="text" id="location" name="location" placeholder="City or area" value="{{ item.location if item else '' }}">
+
+        <label for="availability_start">Available from *</label>
+        <input type="date" id="availability_start" name="availability_start" required value="{{ item.availability_start.isoformat() if item else '' }}">
+
+        <label for="availability_end">Available until *</label>
+        <input type="date" id="availability_end" name="availability_end" required value="{{ item.availability_end.isoformat() if item else '' }}">
+
+        <label for="photos">Photos</label>
+        <input type="file" id="photos" name="photos" accept="image/*" multiple>
+        {% if item and item.photos %}
+            <p class="form-hint">Current photos: {{ item.photos|length }}. Add more below or keep as is.</p>
+        {% endif %}
+
+        <button type="submit">{{ 'Update item' if item else 'List item' }}</button>
+    </form>
+</div>
+{% endblock %}

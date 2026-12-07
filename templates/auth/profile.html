@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}My profile – Rental Platform{% endblock %}
+{% block content %}
+<div class="profile-page">
+    <h1>My profile</h1>
+    <section class="profile-section">
+        <h2>Account</h2>
+        <p><strong>Username:</strong> {{ current_user.username }}</p>
+        <p><strong>Email:</strong> {{ current_user.email }}</p>
+    </section>
+
+    <section class="profile-section">
+        <h2>Items I listed</h2>
+        {% if listed_items %}
+            <ul class="profile-item-list">
+                {% for item in listed_items %}
+                    <li>
+                        <a href="{{ url_for('items.detail', item_id=item.id) }}">{{ item.name }}</a>
+                        <span class="meta">({{ item.category }}{% if item.location %}, {{ item.location }}{% endif %})</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>You have not listed any items yet.</p>
+        {% endif %}
+    </section>
+
+    <section class="profile-section">
+        <h2>Items I rented</h2>
+        {% if rented_items %}
+            <ul class="profile-item-list">
+                {% for item in rented_items %}
+                    <li>
+                        <a href="{{ url_for('items.detail', item_id=item.id) }}">{{ item.name }}</a>
+                        <span class="meta">({{ item.category }}{% if item.location %}, {{ item.location }}{% endif %})</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>You have not rented any items yet.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
